@@ -106,7 +106,8 @@ export const TEMPERATURE_ACTIONS: Record<LeadTemperature, string> = {
 // -----------------------------------------------------------------------------
 
 export interface ScoreInput {
-  branch: EnquiryBranch;
+  /** Several when a buyer picked more than one aircraft type. */
+  branches: readonly EnquiryBranch[];
   answers: EnquiryAnswers;
   company?: string;
   companyWebsite?: string;
@@ -149,7 +150,7 @@ export function temperatureFor(points: number): LeadTemperature {
  * lead itself.
  */
 export function scoreEnquiry({
-  branch,
+  branches,
   answers,
   company,
   companyWebsite,
@@ -173,7 +174,7 @@ export function scoreEnquiry({
   }
 
   if (
-    branch === 'startup-airline' &&
+    branches.includes('startup-airline') &&
     CERTIFICATION_QUESTION &&
     isOptionOf(CERTIFICATION_QUESTION, answers.certification)
   ) {
@@ -186,7 +187,7 @@ export function scoreEnquiry({
   // Only on a dry lease: that is the only case where the question is asked, so
   // a "yes" arriving alongside any other lease type was never a real answer.
   if (
-    branch === 'existing-airline' &&
+    branches.includes('existing-airline') &&
     LEASE_TYPE_QUESTION &&
     DEPOSIT_QUESTION &&
     isOptionOf(LEASE_TYPE_QUESTION, answers['lease-type']) &&

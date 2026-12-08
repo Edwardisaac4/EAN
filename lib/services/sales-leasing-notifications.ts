@@ -11,7 +11,7 @@ import { SALES_LEASING_RECIPIENTS } from '@/lib/email-recipients'
 import { escapeHtml } from '@/lib/services/lead-notifications'
 import { contactMethodLabel, type SalesLeasingEnquiry } from '@/lib/services/sales-leasing-lead'
 import { SITE_URL } from '@/lib/seo'
-import { BRANCH_LABELS, describeAnswer } from '@/lib/sales-leasing-enquiry'
+import { describeAnswer, describeBranches, questionHeading } from '@/lib/sales-leasing-enquiry'
 import { TEMPERATURE_ACTIONS, TEMPERATURE_LABELS, type LeadTemperature } from '@/lib/sales-leasing-score'
 
 const FROM_EMAIL = 'EAN Aviation Leads <noreply@ean.aero>'
@@ -44,14 +44,14 @@ function sectionTitle(text: string): string {
 /** Subject and body, apart from sending, so the email can be previewed without mailing anyone. */
 export function buildSalesLeasingEmail(
   leadCode: string,
-  { branch, answered, contact, score }: SalesLeasingEnquiry,
+  { branches, answered, contact, note, score }: SalesLeasingEnquiry,
 ): { subject: string; html: string } {
   const temperature = TEMPERATURE_LABELS[score.temperature].toUpperCase()
   const colour = TEMPERATURE_COLOURS[score.temperature]
   const who = contact.company ? `${contact.fullName} (${contact.company})` : contact.fullName
 
   // Bracketed so an inbox rule can sort on it, e.g. "subject contains [HOT]".
-  const subject = `[${temperature}] Sales & Leasing enquiry: ${who} — ${BRANCH_LABELS[branch]}`
+  const subject = `[${temperature}] Sales & Leasing enquiry: ${who} — ${describeBranches(branches)}`
 
   const reasons = score.lines.length
     ? score.lines
@@ -74,14 +74,16 @@ export function buildSalesLeasingEmail(
   ].join('')
 
   const answerRows = answered
-    .map(({ question, value }) => row(question.title, escapeHtml(describeAnswer(question, value))))
+    .map(({ question, value }) =>
+      row(questionHeading(question, branches), escapeHtml(describeAnswer(question, value))),
+    )
     .join('')
 
   const html = `
     <div style="font-family: Arial, Helvetica, sans-serif; max-width: 620px; margin: 0 auto; background: #ffffff; color: ${INK}; border: 1px solid ${RULE};">
       <div style="background: ${BRAND_BLUE}; padding: 22px 28px;">
         <p style="margin: 0; font-size: 11px; letter-spacing: 1.4px; text-transform: uppercase; color: #cfc6ee;">Aircraft Sales &amp; Leasing</p>
-        <h1 style="margin: 6px 0 0; font-size: 20px; color: #ffffff; font-weight: 700;">New enquiry · ${escapeHtml(BRANCH_LABELS[branch])}</h1>
+        <h1 style="margin: 6px 0 0; font-size: 20px; color: #ffffff; font-weight: 700;">New enquiry · ${escapeHtml(describeBranches(branches))}</h1>
         <p style="margin: 6px 0 0; font-size: 13px; color: #cfc6ee;">${escapeHtml(leadCode)}</p>
       </div>
 
@@ -97,6 +99,11 @@ export function buildSalesLeasingEmail(
 
         ${sectionTitle('Their answers')}
         <table style="width: 100%; border-collapse: collapse;">${answerRows}</table>
+        ${
+          note
+            ? `${sectionTitle('Their message (contact form)')}<p style="margin: 0; font-size: 14px; line-height: 1.6; color: ${INK};">${escapeHtml(note)}</p>`
+            : ''
+        }
       </div>
 
       <div style="padding: 18px 28px 22px; font-size: 12px; color: ${SLATE}; line-height: 1.6;">

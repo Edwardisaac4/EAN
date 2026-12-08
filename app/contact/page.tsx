@@ -3,6 +3,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import gsap from 'gsap';
 import { useGSAP } from '@gsap/react';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
@@ -16,7 +17,8 @@ import {
   HelpCircle,
   Send,
   CheckCircle,
-  Navigation
+  Navigation,
+  ArrowRight
 } from 'lucide-react';
 
 import Navbar from '@/components/layout/Navbar';
@@ -33,6 +35,14 @@ if (typeof window !== 'undefined') {
 
 // Static Data Structures
 import { FAQ_ITEMS, LAGOS_HQ } from '@/lib/constants';
+import { saveSalesLeasingHandoff } from '@/lib/sales-leasing-handoff';
+
+/**
+ * Sales & Leasing has its own questionnaire at /find-aircraft. Ticking it here
+ * turns Send into "Continue to questionnaire", and the contact form never
+ * posts this id itself.
+ */
+const SALES_LEASING_SERVICE_ID = 'sales_leasing';
 import { getTrackingContext } from '@/lib/lead-tracking';
 import { mapDirectionsUrl } from '@/lib/maps';
 
@@ -115,6 +125,24 @@ export default function ContactPage() {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitSuccess, setSubmitSuccess] = useState(false);
+  const router = useRouter();
+
+  const isSalesLeasingTicked = selectedServices.includes(SALES_LEASING_SERVICE_ID);
+  // What this form sends itself. Sales & Leasing is handled by the questionnaire.
+  const servicesToSend = selectedServices.filter((id) => id !== SALES_LEASING_SERVICE_ID);
+
+  const continueToQuestionnaire = () => {
+    saveSalesLeasingHandoff({
+      fullName: formData.name.trim(),
+      email: formData.email.trim(),
+      phone: formData.phone.trim(),
+      company: formData.company.trim(),
+      // Sent with the questionnaire's answers. On the Sales-only path this
+      // form posts nothing, so without it the message would be lost.
+      message: formData.message.trim(),
+    });
+    router.push('/find-aircraft');
+  };
 
   const handleServiceToggle = (serviceId: string) => {
     setSelectedServices((prev) => {
@@ -233,6 +261,15 @@ export default function ContactPage() {
   // Form Submission Handler calling POST /api/leads
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    // Sales & Leasing alone: nothing for this form to send. The questionnaire
+    // asks for and checks the contact details on its last screen, so a half-
+    // filled form here must not hold the visitor back.
+    if (isSalesLeasingTicked && servicesToSend.length === 0) {
+      continueToQuestionnaire();
+      return;
+    }
+
     // validateForm() replaces the whole error map, which also clears any
     // `form`-level failure left over from a previous submission.
     if (!validateForm()) return;
@@ -250,10 +287,10 @@ export default function ContactPage() {
           email: formData.email,
           phone: formData.phone,
           company: formData.company,
-          service: selectedServices[0] || 'general',
+          service: servicesToSend[0] || 'general',
           message:
-            selectedServices.length > 1
-              ? `[Services required: ${selectedServices
+            servicesToSend.length > 1
+              ? `[Services required: ${servicesToSend
                   .map((id) => AVAILABLE_SERVICES.find((s) => s.id === id)?.label || id)
                   .join(', ')}]\n${formData.message}`
               : formData.message,
@@ -278,9 +315,15 @@ export default function ContactPage() {
 
       sendGAEvent('event', 'generate_lead', {
         category: 'Inquiry',
-        service: selectedServices.join(', ') || 'general',
+        service: servicesToSend.join(', ') || 'general',
         value: 1,
       });
+
+      // The other services are sent; the sales part continues in the quiz.
+      if (isSalesLeasingTicked) {
+        continueToQuestionnaire();
+        return;
+      }
 
       setIsSubmitting(false);
       setSubmitSuccess(true);
@@ -591,6 +634,15 @@ export default function ContactPage() {
                                   );
                                 })}
                               </div>
+
+                              {isSalesLeasingTicked && (
+                                <p className="text-xs text-ean-muted-light leading-relaxed pt-1" aria-live="polite">
+                                  Aircraft Sales &amp; Leasing has a short questionnaire so our sales team can match
+                                  you to the right aircraft. The details you&apos;ve typed here come with you.
+                                  {servicesToSend.length > 0 &&
+                                    ' Your message about the other services is sent first.'}
+                                </p>
+                              )}
                             </div>
                           </div>
 
@@ -625,6 +677,11 @@ export default function ContactPage() {
                                 <>
                                   <span className="w-4 h-4 border border-ean-navy border-t-transparent rounded-full animate-spin" />
                                   <span>Processing Inquiry...</span>
+                                </>
+                              ) : isSalesLeasingTicked ? (
+                                <>
+                                  <span>Continue to questionnaire</span>
+                                  <ArrowRight className="w-4 h-4" />
                                 </>
                               ) : (
                                 <>

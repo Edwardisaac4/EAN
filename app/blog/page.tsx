@@ -440,7 +440,7 @@ export default function BlogPage() {
                 Subscribe to Aviation Intel
               </h2>
               <p data-reveal className="font-ui text-sm sm:text-base text-ean-muted-light max-w-lg mx-auto leading-relaxed">
-                Receive our quarterly analysis of West African flight regulations, corporate aviation indices, and distributorship insights directly to your desk.
+                Receive our quarterly analysis of West African flight regulations and corporate aviation indices, directly to your desk.
               </p>
 
               {!success ? (

@@ -317,9 +317,15 @@ export default function Navbar({ hasPhotoHero = false }: NavbarProps) {
             </Link>
 
             {/* Desktop navigation + CTA. 1120px is the prototype's own breakpoint:
-                seven uppercase links and a button stop fitting below it. */}
-            <div className="hidden min-[1120px]:flex items-center gap-8">
-              <nav ref={navRef} className="relative flex items-center gap-5.75">
+                seven uppercase links and a button stop fitting below it.
+
+                "Aircraft Sales & Leasing" (December 2026) made the row ~1,137px
+                at the prototype's gaps, 17px more than a 1120px window holds. So
+                the gaps close up until the row reaches its 1160px cap, and
+                labels never wrap: a two-line "About / Us" is what a squeezed
+                row looked like. From 1160px up the gaps are the prototype's. */}
+            <div className="hidden min-[1120px]:flex items-center gap-6 min-[1160px]:gap-8">
+              <nav ref={navRef} className="relative flex items-center gap-4.5 min-[1160px]:gap-5.75">
                 {NAV_ITEMS.map((item) => {
                   const isActive = isItemActive(item);
                   // Bound outside the render prop below so the narrowing survives.
@@ -337,7 +343,7 @@ export default function Navbar({ hasPhotoHero = false }: NavbarProps) {
                       ? 'text-ean-text-light'
                       : 'text-ean-slate hover:text-ean-blue-light';
 
-                  const linkClasses = `font-ui text-[12.5px] uppercase tracking-[0.06em] leading-none pt-2.5 pb-[3px] transition-colors duration-200 ${linkTone}`;
+                  const linkClasses = `font-ui text-[12.5px] uppercase tracking-[0.06em] leading-none whitespace-nowrap pt-2.5 pb-[3px] transition-colors duration-200 ${linkTone}`;
 
                   return (
                     <div

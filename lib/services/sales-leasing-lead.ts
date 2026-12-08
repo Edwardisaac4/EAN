@@ -6,15 +6,17 @@
 // the same checks for the visitor's convenience; these are the ones that count.
 
 import {
-  BRANCH_LABELS,
   CONTACT_FIELDS,
   CONTACT_METHODS,
+  CONTACT_NOTE_MAX_LENGTH,
   EMPTY_CONTACT_DETAILS,
   answeredPath,
   buildEnquiryPath,
   describeAnswer,
   isAnswerValid,
-  resolveBranch,
+  describeBranches,
+  questionHeading,
+  resolveBranches,
   validateContactDetails,
   type AnsweredQuestion,
   type ContactDetails,
@@ -61,10 +63,12 @@ const MAX_MULTI_PICKS = 10
 const MAX_RAW_LENGTH = 1000
 
 export interface SalesLeasingEnquiry {
-  branch: EnquiryBranch
+  branches: EnquiryBranch[]
   /** Only questions on this visitor's path, each with a value that question could produce. */
   answered: AnsweredQuestion[]
   contact: ContactDetails
+  /** Their /contact message, on one line; empty when they did not come from there. */
+  note: string
   score: EnquiryScore
 }
 
@@ -127,8 +131,8 @@ function sanitizeContact(value: unknown): ContactDetails {
 export function parseSalesLeasingEnquiry(body: Record<string, unknown>): ParsedEnquiry {
   const submitted = sanitizeAnswers(body.answers)
 
-  const branch = resolveBranch(submitted)
-  if (!branch) {
+  const branches = resolveBranches(submitted)
+  if (!branches.length) {
     return { ok: false, error: 'Please choose whether you want to buy or lease, and what kind of aircraft.' }
   }
 
@@ -153,15 +157,18 @@ export function parseSalesLeasingEnquiry(body: Record<string, unknown>): ParsedE
     return { ok: false, error: firstContactError }
   }
 
+  // Optional and unscored. Cut before flattening, so an oversized body costs nothing.
+  const note = typeof body.note === 'string' ? oneLine(body.note.slice(0, CONTACT_NOTE_MAX_LENGTH)) : ''
+
   const score = scoreEnquiry({
-    branch,
+    branches,
     answers,
     company: contact.company,
     companyWebsite: contact.companyWebsite,
     hasAcceptedProofOfFunds: contact.hasAcceptedProofOfFunds,
   })
 
-  return { ok: true, enquiry: { branch, answered, contact, score } }
+  return { ok: true, enquiry: { branches, answered, contact, note, score } }
 }
 
 export function contactMethodLabel(contact: ContactDetails): string {
@@ -173,14 +180,14 @@ export function contactMethodLabel(contact: ContactDetails): string {
  * the email. Name, email, phone and company have columns of their own, so they
  * are not repeated here.
  */
-export function composeEnquiryMessage({ branch, answered, contact, score }: SalesLeasingEnquiry): string {
+export function composeEnquiryMessage({ branches, answered, contact, note, score }: SalesLeasingEnquiry): string {
   const reasons = score.lines.length
     ? score.lines.map((line) => `+${line.points}  ${line.reason}`)
     : ['No answers that earn points']
 
   return [
     MESSAGE_TITLE,
-    `Route: ${BRANCH_LABELS[branch]}`,
+    `Route: ${describeBranches(branches)}`,
     `Lead score: ${TEMPERATURE_LABELS[score.temperature].toUpperCase()} (${score.points} points)`,
     `Next step: ${TEMPERATURE_ACTIONS[score.temperature]}`,
     '',
@@ -188,7 +195,10 @@ export function composeEnquiryMessage({ branch, answered, contact, score }: Sale
     ...reasons,
     '',
     'ANSWERS',
-    ...answered.map(({ question, value }) => `${question.title} — ${describeAnswer(question, value)}`),
+    ...answered.map(
+      ({ question, value }) => `${questionHeading(question, branches)} — ${describeAnswer(question, value)}`,
+    ),
+    ...(note ? ['', 'THEIR MESSAGE (CONTACT FORM)', note] : []),
     '',
     'CONTACT',
     `Country: ${contact.country}`,

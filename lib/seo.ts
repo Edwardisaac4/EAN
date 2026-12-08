@@ -159,6 +159,17 @@ export const PAGE_SEO = {
     // contact step sends a lead.
     noIndex: true,
   },
+  aircraftSalesLeasing: {
+    title: "Aircraft Sales, Leasing & ACMI | EAN Aviation",
+    description:
+      "Aircraft sales, leasing and ACMI for Nigeria and West Africa. A dedicated desk at EAN Jet Center, Murtala Muhammed International Airport, Lagos. Every request receives a reply within 24 hours.",
+    path: "/aircraft-sales-leasing",
+    image: "/images/pricing-hero-hangar.jpg",
+    // Out of search while the desk's numbers, photographs and FAQ answers are
+    // still to come, and while /services/aircraft-sales-leasing still serves
+    // its own page. Flip it, and add the route to sitemap.ts, at switch-over.
+    noIndex: true,
+  },
   charter: {
     title: "Request a Charter | Private Jet & Helicopter Charter — EAN Aviation",
     description:

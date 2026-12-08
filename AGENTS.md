@@ -111,6 +111,29 @@ one when you add a client page, or the page silently inherits the root title.
 (`/terms` 307-redirects to `/terms-of-use`), plus `/sitemap.xml` and
 `/robots.txt`.
 
+`/aircraft-sales-leasing` is the aircraft desk's own page (copy in
+`lib/sales-leasing-page.ts`), in the top navigation between About Us and
+Services. It is `noIndex` and out of the sitemap until its placeholders are
+filled and `/services/aircraft-sales-leasing` forwards to it. Its hero card
+runs the whole questionnaire (`SalesLeasingEnquiry variant="card"`), opening on
+`REQUEST_QUESTION` in place of buy-or-lease. `/find-aircraft` keeps the
+full-page version, which the `/contact` Sales & Leasing tick box still leads to.
+The services are `components/sales-leasing/DeskServiceBoard.tsx`, a
+departures board: one full-width row per service, nothing revealed on hover,
+the whole row filling blue on hover or keyboard focus. Aircraft sales and
+Lease management open the full page at its start. Each row, and
+the people section's "Start a request", opens the full page,
+`/find-aircraft?request=<answer>` (`findAircraftHref`), which starts past
+buy-or-lease (or on the desk's email screen for Sell). The page reads the query
+inside a Suspense boundary whose fallback is the enquiry's first question, so
+`/find-aircraft` stays prerendered with its content in the HTML. The track
+record under the hero is a timeline (`DeskTrackRecord.tsx`: seven stops in one
+row from 1024px, a vertical line below that). It carries the Airbus Helicopters distributorship as
+a dated entry (2021–24); this page is the only service page allowed it, and
+only as history. The "How it works" route line draws on
+scroll with CSS alone (`.ean-flightpath` in `globals.css`, a scroll-driven
+timeline behind `@supports` and reduced motion), so the page loads no GSAP.
+
 The blog carries the three real articles migrated from the WordPress site:
 `understanding-ciq-business-aviation-international-flights`,
 `in-loving-memory-of-eyitayo-aiyetan`, and

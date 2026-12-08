@@ -42,6 +42,8 @@ interface QuestionBase {
 export interface ChoiceQuestion extends QuestionBase {
   kind: 'single' | 'multi';
   options: readonly EnquiryOption[];
+  /** One answer per row at every width, as a list rather than a grid. */
+  isStacked?: boolean;
 }
 
 export interface TextQuestion extends QuestionBase {
@@ -92,10 +94,105 @@ export const INTENT_QUESTION = {
   ],
 } as const satisfies ChoiceQuestion;
 
+/**
+ * The first question when the enquiry runs in the hero card on
+ * /aircraft-sales-leasing, asked there in place of INTENT_QUESTION. Its five
+ * answers are the sales team's brief. Its id is not `start`, which the
+ * existing-airline path already uses for its month question.
+ *
+ * It is never sent with the lead. What it tells the questionnaire is written
+ * into the answers the lead does carry (see `answersForRequest`), so the route,
+ * the score and the email need no change for it.
+ */
+export const REQUEST_QUESTION = {
+  id: 'request',
+  kind: 'single',
+  title: 'Tell us what you need',
+  isStacked: true,
+  options: [
+    { id: 'buy', label: 'Buy', detail: 'Business jets, airliners, helicopters' },
+    { id: 'sell', label: 'Sell', detail: 'We act for the seller' },
+    { id: 'dry-lease', label: 'Dry lease', detail: 'Aircraft only' },
+    { id: 'wet-lease', label: 'ACMI / wet lease', detail: 'With crew, maintenance and insurance' },
+    { id: 'place', label: 'Place my aircraft', detail: 'For owners and lessors' },
+  ],
+} as const satisfies ChoiceQuestion;
+
+export type RequestType = (typeof REQUEST_QUESTION)['options'][number]['id'];
+
+/**
+ * Requests with no questions of their own yet. The questions for owners and
+ * lessors are still to be agreed with the sales team, so until then these
+ * end on a screen that hands the visitor to the desk by email.
+ */
+export const DESK_ONLY_REQUESTS: readonly string[] = ['sell', 'place'] satisfies readonly RequestType[];
+
+/**
+ * The answers a hero-card request settles. Buy and the two leases answer the
+ * buy-or-lease fork; a lease also answers the lease-type question, which the
+ * card then skips rather than asking twice. Both lease paths offer `dry` and
+ * `wet`, so the preset is valid whichever airline profile follows.
+ */
+/** Every answer a request can settle, cleared whenever the request changes. */
+export const REQUEST_SETTLED_IDS: readonly string[] = ['intent', 'lease-type'];
+
+export function answersForRequest(request: string): Record<string, string> {
+  switch (request) {
+    case 'buy':
+      return { intent: 'buy' };
+    case 'dry-lease':
+      return { intent: 'lease', 'lease-type': 'dry' };
+    case 'wet-lease':
+      return { intent: 'lease', 'lease-type': 'wet' };
+    default:
+      return {};
+  }
+}
+
+/**
+ * The answers once `request` is picked on the card's first screen. A new
+ * request replaces what the last one settled, so going back from "Dry lease"
+ * to "Buy" does not leave a lease type behind.
+ */
+export function withRequest<T>(current: Record<string, T>, request: string): Record<string, T | string> {
+  const updated: Record<string, T | string> = { ...current, [REQUEST_QUESTION.id]: request };
+  for (const settledId of REQUEST_SETTLED_IDS) delete updated[settledId];
+  return { ...updated, ...answersForRequest(request) };
+}
+
+/**
+ * The services on /aircraft-sales-leasing open the full-page enquiry with
+ * their answer already given: `/find-aircraft?request=dry-lease`. The full
+ * page reads the request back with `requestFromLink` and starts past the
+ * buy-or-lease question. Sell and Place open on the desk's email screen.
+ *
+ * `choose` gives no answer: it opens the full page on REQUEST_QUESTION itself,
+ * the hero card's first question, in place of buy-or-lease. Aircraft sales
+ * links there, so a buyer and a seller each find their own answer.
+ */
+const REQUEST_PARAM = 'request';
+export const CHOOSE_REQUEST = 'choose';
+
+/** What a /find-aircraft link can carry: one of the five answers, or `choose`. */
+export type RequestLink = RequestType | typeof CHOOSE_REQUEST;
+
+export function findAircraftHref(request?: RequestLink): string {
+  return request ? `/find-aircraft?${REQUEST_PARAM}=${request}` : '/find-aircraft';
+}
+
+/** The request in a /find-aircraft link, or null when it carries neither an answer nor `choose`. */
+export function requestFromLink(params: Pick<URLSearchParams, 'get'>): RequestLink | null {
+  const value = params.get(REQUEST_PARAM);
+  if (value === CHOOSE_REQUEST) return CHOOSE_REQUEST;
+  return REQUEST_QUESTION.options.find((option) => option.id === value)?.id ?? null;
+}
+
 export const SALES_TYPE_QUESTION = {
   id: 'aircraft-type',
-  kind: 'single',
+  // Several may be picked: each picked type's questions are asked in turn.
+  kind: 'multi',
   title: 'What type of aircraft are you looking to buy?',
+  helper: 'Pick all that apply.',
   options: [
     { id: 'business-jet', label: 'Business jet' },
     { id: 'commercial', label: 'Commercial aircraft' },
@@ -291,9 +388,14 @@ export const COMMERCIAL_QUESTIONS = [
   },
 ] as const satisfies readonly EnquiryQuestion[];
 
+/**
+ * The `heli-` ids keep these answers apart from the business-jet and
+ * commercial questions of the same kind, since a buyer can pick several types
+ * and every answer is stored by its question's id.
+ */
 export const HELICOPTER_QUESTIONS = [
   {
-    id: 'mission',
+    id: 'heli-mission',
     kind: 'single',
     title: 'What is the main mission?',
     options: [
@@ -306,7 +408,7 @@ export const HELICOPTER_QUESTIONS = [
     ],
   },
   {
-    id: 'passengers',
+    id: 'heli-passengers',
     kind: 'single',
     title: 'How many passengers per flight?',
     options: [
@@ -337,7 +439,7 @@ export const HELICOPTER_QUESTIONS = [
     ],
   },
   {
-    id: 'condition',
+    id: 'heli-condition',
     kind: 'single',
     title: 'New or pre-owned?',
     options: NEW_OR_PRE_OWNED_OPTIONS,
@@ -456,6 +558,7 @@ export const EXISTING_AIRLINE_QUESTIONS = [
       { id: '1-3', label: '1–3 months' },
       { id: '3-6', label: '3–6 months' },
       { id: '6-12', label: '6–12 months' },
+      { id: '12-plus', label: '12+ months' },
     ],
   },
   {
@@ -732,6 +835,13 @@ export const PROOF_OF_FUNDS_TEXT =
 export const SALES_LEASING_FORM_ID = 'sales-leasing-enquiry';
 
 /**
+ * The longest /contact message carried into an enquiry. That form's box has no
+ * limit of its own; the handoff and the route both cut here, so a public route
+ * never writes an unbounded string into the lead and the email.
+ */
+export const CONTACT_NOTE_MAX_LENGTH = 4000;
+
+/**
  * The body the flow posts to /api/sales-leasing. The route trusts none of it:
  * every field is checked again there (lib/services/sales-leasing-lead.ts).
  */
@@ -739,6 +849,8 @@ export interface SalesLeasingSubmission {
   /** Only answers to questions on the visitor's own path. */
   answers: EnquiryAnswers;
   contact: ContactDetails;
+  /** What they wrote in /contact's message box before continuing here; empty when they came another way. */
+  note: string;
   tracking: LeadTrackingData;
   /** The honeypot. A person never sees it, so from a person it is always empty. */
   website: string;
@@ -772,17 +884,50 @@ function isLeasingProfile(value: unknown): value is LeasingProfile {
   return LEASING_PROFILE_QUESTION.options.some((o) => o.id === value);
 }
 
-/** Where the two forks lead, or undefined until both are answered. */
-export function resolveBranch(answers: EnquiryAnswers): EnquiryBranch | undefined {
+/**
+ * Where the two forks lead, or an empty list until both are answered. A buyer
+ * may pick several aircraft types; they always come back in the order the
+ * question lists them, so the path and the sales email read the same way
+ * whatever order they were tapped in.
+ */
+export function resolveBranches(answers: EnquiryAnswers): EnquiryBranch[] {
   if (answers.intent === 'buy') {
-    const type = answers[SALES_TYPE_QUESTION.id];
-    return isSalesBranch(type) ? type : undefined;
+    const picked = answers[SALES_TYPE_QUESTION.id];
+    if (!Array.isArray(picked)) return [];
+    return SALES_TYPE_QUESTION.options.map((o) => o.id).filter((id) => picked.includes(id));
   }
   if (answers.intent === 'lease') {
     const profile = answers[LEASING_PROFILE_QUESTION.id];
-    return isLeasingProfile(profile) ? LEASING_PROFILE_BRANCH[profile] : undefined;
+    return isLeasingProfile(profile) ? [LEASING_PROFILE_BRANCH[profile]] : [];
   }
-  return undefined;
+  return [];
+}
+
+/** "Sales · Business jet + Helicopter", for the email subject and the lead message. */
+export function describeBranches(branches: readonly EnquiryBranch[]): string {
+  if (branches.length <= 1) return branches.map((b) => BRANCH_LABELS[b]).join('');
+  const types = branches.map(
+    (b) => SALES_TYPE_QUESTION.options.find((o) => o.id === b)?.label ?? BRANCH_LABELS[b],
+  );
+  return `Sales · ${types.join(' + ')}`;
+}
+
+/** The route a branch question belongs to, or undefined for the shared ones. */
+export function branchOfQuestion(question: EnquiryQuestion): EnquiryBranch | undefined {
+  return (Object.keys(BRANCH_QUESTIONS) as EnquiryBranch[]).find((b) =>
+    BRANCH_QUESTIONS[b].includes(question),
+  );
+}
+
+/**
+ * A question's title as the sales team reads it. When a buyer picked several
+ * aircraft types, "New or pre-owned?" needs to say which aircraft it is about.
+ */
+export function questionHeading(question: EnquiryQuestion, branches: readonly EnquiryBranch[]): string {
+  if (branches.length <= 1) return question.title;
+  const branch = branchOfQuestion(question);
+  const type = branch && SALES_TYPE_QUESTION.options.find((o) => o.id === branch)?.label;
+  return type ? `${type}: ${question.title}` : question.title;
 }
 
 function matchesShowIf(
@@ -807,15 +952,23 @@ export function buildEnquiryPath(answers: EnquiryAnswers): EnquiryQuestion[] {
     isLease ? LEASING_PROFILE_QUESTION : SALES_TYPE_QUESTION,
   ];
 
-  const branch = resolveBranch(answers) ?? (isLease ? 'startup-airline' : 'business-jet');
-  for (const question of BRANCH_QUESTIONS[branch]) {
-    if (question.showIf && !matchesShowIf(question.showIf, answers)) continue;
-    path.push(question);
+  const resolved = resolveBranches(answers);
+  const branches: EnquiryBranch[] = resolved.length
+    ? resolved
+    : [isLease ? 'startup-airline' : 'business-jet'];
+  for (const branch of branches) {
+    for (const question of BRANCH_QUESTIONS[branch]) {
+      if (question.showIf && !matchesShowIf(question.showIf, answers)) continue;
+      path.push(question);
+    }
   }
 
+  // The shared questions are asked once, however many aircraft types were picked.
   path.push(ROLE_QUESTION);
-  const budget = isSalesBranch(branch) ? BUDGET_QUESTIONS[branch] : undefined;
-  if (budget) path.push(budget);
+  for (const branch of branches) {
+    const budget = isSalesBranch(branch) ? BUDGET_QUESTIONS[branch] : undefined;
+    if (budget && !path.includes(budget)) path.push(budget);
+  }
   path.push(FUNDING_QUESTION, TIMELINE_QUESTION);
 
   return path;
