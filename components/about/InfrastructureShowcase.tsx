@@ -96,7 +96,7 @@ export default function InfrastructureShowcase() {
             West Africa’s Premier Aviation Infrastructure
           </h2>
           <p data-reveal className="font-ui text-base sm:text-lg text-ean-muted-light leading-relaxed">
-            We operate out of a fully integrated physical complex at Lagos airport — bringing tarmac access, AMO engineering, corporate dealership, and gourmet dining together under one roof.
+            We operate out of a fully integrated physical complex at Lagos airport — bringing tarmac access, AMO engineering, aircraft sales, and gourmet dining together under one roof.
           </p>
         </SectionReveal>
 

@@ -103,12 +103,20 @@ export interface ServiceRichData {
   /**
    * A request form dedicated to this service, where one exists. Rendered as the
    * leading CTA on `/services/[slug]`, ahead of the general contact-form
-   * inquiry. Only Charter has one today (`/charter`); every other service is
-   * served by `/contact?service=<slug>`, so leave this unset for them rather
-   * than pointing it back at the contact page and duplicating that button.
+   * inquiry. Only Charter (`/charter`) has one. Sales & Leasing's quiz at
+   * `/find-aircraft` is reached through the contact form's Sales & Leasing tick
+   * box instead. Every other service is served by `/contact?service=<slug>`, so leave
+   * this unset for them rather than pointing it back at the contact page and
+   * duplicating that button.
    */
   requestFormHref?: string;
   requestFormText?: string;
+  /**
+   * The hero's "Explore Other Services" button. Defaults to shown. Set false
+   * where the hero should keep to two buttons; the page still has the "All
+   * Aviation Services" link above the title and the other services at the foot.
+   */
+  hasExploreButton?: boolean;
 }
 
 export interface FAQItem {
@@ -250,7 +258,9 @@ export interface TeamMember {
  *
  * 'Insights' is a label change only: the route stays /blog, because the posts,
  * sitemap entries and every published /blog/[slug] URL live there. Renaming the
- * segment would break live links for no reader-facing gain.
+ * segment would break live links for no reader-facing gain. It sits in the
+ * About Us dropdown (December 2026) to make room in the top row for Aircraft
+ * Sales & Leasing, which the business wanted between About Us and Services.
  *
  * Privacy Policy and Terms of Use were dropped from the About Us dropdown and
  * are reached from the footer bottom bar instead, where legal links belong.
@@ -264,8 +274,10 @@ export const NAV_ITEMS: NavItem[] = [
       { name: "Our Team", href: "/team" },
       { name: "History", href: "/history" },
       { name: "Credentials", href: "/credentials" },
+      { name: "Insights", href: "/blog" },
     ],
   },
+  { name: "Aircraft Sales & Leasing", href: "/aircraft-sales-leasing" },
   {
     name: "Services",
     href: "/services",
@@ -281,12 +293,10 @@ export const NAV_ITEMS: NavItem[] = [
   },
   { name: "The Aeroplex", href: "/the-aeroplex" },
   { name: "Pricing", href: "/pricing" },
-  { name: "Insights", href: "/blog" },
-  { name: "Contact Us", href: "/contact" },
 ];
 
 export const NAV_CTA = {
-  name: "Make an Inquiry",
+  name: "Contact Us",
   href: "/contact",
 };
 
@@ -481,7 +491,7 @@ export const EAN_SERVICES = [
     slug: "aircraft-sales-leasing",
     name: "Aircraft Sales & Leasing",
     short:
-      "Exclusive aircraft brokerage, fleet acquisitions, leasing structures, and authorized Airbus Helicopters distributorship.",
+      "Exclusive aircraft brokerage, fleet acquisitions, and leasing structures.",
     icon: "BadgeCheck",
   },
   {
@@ -562,16 +572,15 @@ export const SERVICES_DATA: ServiceRichData[] = [
     name: "Aircraft Sales & Leasing",
     tabLabel: "Aircraft Sales & Leasing",
     short:
-      "Exclusive aircraft brokerage, fleet acquisitions, leasing structures, and authorized Airbus Helicopters distributorship.",
+      "Exclusive aircraft brokerage, fleet acquisitions, and leasing structures.",
     iconName: "BadgeCheck",
     extendedDescription:
-      "Corporate aircraft sales brokerage, pre-purchase technical inspections, aircraft leasing structures, and acquisition advisory for owners entering or expanding in the region. As the exclusive distributor for Airbus Helicopters in West Africa, EAN provides end-to-end sales, leasing, and lifecycle support.",
+      "Corporate aircraft sales brokerage, pre-purchase technical inspections, aircraft leasing structures, and acquisition advisory for owners entering or expanding in the region. EAN provides end-to-end sales, leasing, and lifecycle support.",
     stats: ["Aircraft Sales & Leasing",],
     features: [
       "Executive jet and helicopter sales brokerage",
       "Bespoke aircraft leasing and financing advisory",
       "Pre-purchase technical inspections and airworthiness evaluation",
-      "Authorized Airbus Helicopters dealership and factory support",
     ],
     image: "/images/services/aircraft-sles-and-charter.jpg",
     imagePosition: "50% 70%",

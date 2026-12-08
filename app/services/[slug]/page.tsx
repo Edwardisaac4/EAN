@@ -160,9 +160,9 @@ export default async function ServiceDetailPage({ params }: ServicePageProps) {
               {/* CTAs */}
               <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-4 pt-4">
                 {/*
-                 * Charter is the one service with a request form of its own, and
-                 * before this the page had no route to it: both CTAs here went to
-                 * the general contact form. Where `requestFormHref` is set it
+                 * Charter has a request form of its own, and before this the
+                 * page had no route to it: both CTAs here
+                 * went to the general contact form. Where `requestFormHref` is set it
                  * takes the primary slot and the inquiry button steps down to an
                  * outline — two gold buttons abreast give the row no hierarchy,
                  * and the form is the stronger path for someone who already
@@ -188,11 +188,13 @@ export default async function ServiceDetailPage({ params }: ServicePageProps) {
                     </GoldButton>
                   )}
                 </Link>
-                <Link href="/services">
-                  <OutlineButton className="w-full sm:w-auto text-white border-white/40 hover:border-white">
-                    Explore Other Services
-                  </OutlineButton>
-                </Link>
+                {service.hasExploreButton !== false && (
+                  <Link href="/services">
+                    <OutlineButton className="w-full sm:w-auto text-white border-white/40 hover:border-white">
+                      Explore Other Services
+                    </OutlineButton>
+                  </Link>
+                )}
               </div>
             </div>
           </div>
@@ -210,7 +212,9 @@ export default async function ServiceDetailPage({ params }: ServicePageProps) {
         {service.stats && service.stats.length > 0 && (
           <section className="bg-ean-obsidian-raised text-ean-text-light border-y border-ean-border-dark py-6 relative z-20">
             <div className="max-w-ean mx-auto px-6 md:px-8">
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 text-center divide-y sm:divide-y-0 sm:divide-x divide-ean-border-dark">
+              {/* One column per item (the stats plus the MMIA line), so a service with a
+                  single stat splits the bar in half instead of leaving a third empty. */}
+              <div className={`grid grid-cols-1 sm:grid-cols-2 ${service.stats.length >= 2 ? 'md:grid-cols-3' : ''} gap-4 text-center divide-y sm:divide-y-0 sm:divide-x divide-ean-border-dark`}>
                 {service.stats.map((stat, sIdx) => (
                   <div key={sIdx} className="pt-3 sm:pt-0 px-4 flex items-center justify-center gap-3">
                     <Sparkles className="w-4 h-4 text-ean-gold shrink-0" />
